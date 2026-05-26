@@ -1538,7 +1538,7 @@ async function fetchDiscogsData() {
     try {
       // Fetch release info (cover image)
       const resp = await fetch(`https://api.discogs.com/releases/${a.release_id}`, {
-        headers: { 'User-Agent': 'VinylCatalog/1.0' }
+        headers: { 'User-Agent': 'VinylCatalog/1.0', 'Authorization': 'Discogs token=UVRjdLptjVNslmzAxKGBwIzuJqDuKFkTangIydgV' }
       });
       if (resp.ok) {
         const data = await resp.json();
@@ -1575,8 +1575,8 @@ async function fetchDiscogsData() {
       renderGrid();
     }
 
-    // Rate limit: 25 req/min = 2.4s between requests
-    await new Promise(r => setTimeout(r, 2500));
+    // Rate limit: 60 req/min authenticated = 1s between requests
+    await new Promise(r => setTimeout(r, 1000));
   }
 
   localStorage.setItem('vinylCovers', JSON.stringify(coverCache));
