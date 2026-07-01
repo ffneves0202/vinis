@@ -264,6 +264,12 @@
       <option value="Very Good (VG)">VG</option>
       <option value="Good Plus">G+</option>
     </select>
+    <select id="fgenre" onchange="applyFilters()">
+      <option value="">Todos os gêneros</option>
+    </select>
+    <select id="fstyle" onchange="applyFilters()">
+      <option value="">Todos os estilos</option>
+    </select>
   </div>
   <div class="grid" id="grid"></div>
 </div>
@@ -279,7 +285,7 @@
 <script>
 const TOKEN    = 'StGNcLnVIGjxyXEeNLQEhkxaiGEuGUMszhbmcBmd';
 const USERNAME = 'ffneves0202';
-const CACHE_KEY  = 'vc_collection_v3';
+const CACHE_KEY  = 'vc_collection_v4';
 const CACHE_TTL  = 60 * 60 * 1000;
 const PRICE_KEY  = 'vc_prices_v2';
 const FIELDS_KEY = 'vc_fields_v1';
@@ -393,6 +399,8 @@ function parseRelease(r) {
     label:      (bi.labels || [])[0]?.name || '',
     format:     (bi.formats || [])[0]?.name || 'LP',
     cover:      bi.cover_image || bi.thumb || '',
+    genres:     bi.genres  || [],
+    styles:     bi.styles  || [],
     date_added: (r.date_added || '').substring(0, 10),
     media:      getNote(MEDIA_ID),
     sleeve:     getNote(SLEEVE_ID),
@@ -484,14 +492,38 @@ function renderGrid() {
   }).join('');
 }
 
+function populateFilters() {
+  const genres = new Set();
+  const styles = new Set();
+  ALL_ALBUMS.forEach(a => {
+    (a.genres || []).forEach(g => genres.add(g));
+    (a.styles || []).forEach(s => styles.add(s));
+  });
+
+  const gSel = document.getElementById('fgenre');
+  const sSel = document.getElementById('fstyle');
+  const gVal = gSel.value;
+  const sVal = sSel.value;
+
+  gSel.innerHTML = '<option value="">Todos os gêneros</option>' +
+    [...genres].sort().map(g => `<option value="${esc(g)}"${g===gVal?' selected':''}>${esc(g)}</option>`).join('');
+  sSel.innerHTML = '<option value="">Todos os estilos</option>' +
+    [...styles].sort().map(s => `<option value="${esc(s)}"${s===sVal?' selected':''}>${esc(s)}</option>`).join('');
+}
+
 function applyFilters() {
-  const q    = document.getElementById('search').value.toLowerCase();
-  const sort = document.getElementById('sort').value;
-  const cond = document.getElementById('fcond').value.toLowerCase();
+  const q      = document.getElementById('search').value.toLowerCase();
+  const sort   = document.getElementById('sort').value;
+  const cond   = document.getElementById('fcond').value.toLowerCase();
+  const genre  = document.getElementById('fgenre').value;
+  const style  = document.getElementById('fstyle').value;
+
   VISIBLE = ALL_ALBUMS.filter(a => {
-    const mQ = !q || [a.artist,a.title,a.label,a.notes].join(' ').toLowerCase().includes(q);
-    const mC = !cond || (a.media||'').toLowerCase().includes(cond);
-    return mQ && mC;
+    const mQ = !q     || [a.artist,a.title,a.label,a.notes].join(' ').toLowerCase().includes(q);
+    const mC = !cond  || (a.media||'').toLowerCase().includes(cond);
+    const mG = !genre || (a.genres||[]).includes(genre);
+    const mS = !style || (a.styles||[]).includes(style);
+    return mQ && mC && mG && mS;
   });
   VISIBLE.sort((a,b) => {
     if (sort==='date_desc') return (b.date_added||'').localeCompare(a.date_added||'');
@@ -530,6 +562,8 @@ function openModal(el) {
         ${a.sleeve ? `<div class="info-item"><label>Capa</label><span class="cond-tag ${condClass(a.sleeve)}">${esc(a.sleeve)}</span></div>` : ''}
         <div class="info-item"><label>Adicionado em</label><span>${fmtDate(a.date_added)}</span></div>
         <div class="info-item"><label>Release ID</label><span>${a.id}</span></div>
+        ${a.genres?.length ? `<div class="info-item" style="grid-column:1/-1"><label>Gênero</label><span>${esc(a.genres.join(' · '))}</span></div>` : ''}
+        ${a.styles?.length ? `<div class="info-item" style="grid-column:1/-1"><label>Estilo</label><span>${esc(a.styles.join(' · '))}</span></div>` : ''}
       </div>
     </div>
     ${a.notes ? `<div class="msec"><h3>📝 Minhas observações</h3><div class="modal-notes-text">${esc(a.notes)}</div></div>` : ''}
@@ -639,6 +673,7 @@ async function init(force = false) {
     document.getElementById('loading-screen').style.display = 'none';
     document.getElementById('main').style.display = 'block';
     VISIBLE = [...ALL_ALBUMS];
+    populateFilters();
     renderGrid();
   } catch(err) {
     document.getElementById('loading-text').textContent = `❌ Erro: ${err.message}`;
